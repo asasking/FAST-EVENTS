@@ -89,3 +89,6 @@ class User(AbstractUser):
 
     def __str__(self):
         return self.phone_number.as_e164
+
+class SponsorProfile(models.Model):
+    pass
