@@ -37,7 +37,7 @@ ALLOWED_HOSTS = [
     host.strip()
     for host in os.environ.get(
         "DJANGO_ALLOWED_HOSTS",
-        "localhost,127.0.0.1,10.0.2.2,192.168.1.148"
+        "localhost,127.0.0.1,10.0.2.2,10.10.3.172"
         
     ).split(",")
     if host.strip()
@@ -59,11 +59,13 @@ INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
+    'django.contrib.gis',
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
     "corsheaders",
     "django_countries",
+    "cities",
     "rest_framework",
     "rest_framework_simplejwt.token_blacklist",
     "core",
@@ -82,6 +84,9 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
+
+
+
 
 ROOT_URLCONF = 'FASTEVENTS.urls'
 
@@ -105,14 +110,26 @@ WSGI_APPLICATION = 'FASTEVENTS.wsgi.application'
 
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
+import os
+
+if os.name == "nt":
+    gdal_dir = r"C:\Program Files\GDAL"
+    os.environ["PATH"] = gdal_dir + ";" + os.environ.get("PATH", "")
+    if hasattr(os, "add_dll_directory"):
+        os.add_dll_directory(gdal_dir)
+    GDAL_LIBRARY_PATH = os.path.join(gdal_dir, "gdal.dll")
+    GEOS_LIBRARY_PATH = os.path.join(gdal_dir, "geos_c.dll")
 
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+    "default": {
+        "ENGINE": "django.contrib.gis.db.backends.postgis",
+        "NAME": "fast_events_db",
+        "USER": "postgres",
+        "PASSWORD": "AikaelyAsas1",
+        "HOST": "localhost",
+        "PORT": "5432",
     }
 }
-
 AUTH_USER_MODEL = "core.User"
 
 REST_FRAMEWORK = {

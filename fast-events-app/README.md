@@ -10,7 +10,7 @@ Use `useTheme` from `@/hooks/use-theme` to access the current `mode`, semantic `
 
 ## Welcome and navigation
 
-The first-launch welcome screen lives at `src/app/index.tsx`, outside the tab group. Continuing marks onboarding complete in SecureStore on native and browser storage on web, then opens `/signup`. A returning authenticated user goes to `/home`; a visitor who has not signed in goes to `/signup`. Tab screens belong in `src/app/(tabs)/`; add each as a sibling route and register its label and icon in `(tabs)/_layout.tsx`. The Home route is currently a placeholder until the main event-discovery screen is built.
+The first-launch welcome screen lives at `src/app/index.tsx`, outside the tab group. Continuing marks onboarding complete in SecureStore on native and browser storage on web, then opens `/signup`. A returning authenticated user goes to `/home`; a visitor who has not signed in goes to `/signup`. The authenticated tab group currently has Home, Tickets, Memories, and Profile routes. Its layout protects every tab and renders the shared floating glass tab bar; tab icons and labels are defined in `src/components/floating-tab-bar.tsx`. Profile, Tickets, and Memories use shared placeholder content until those features are implemented. Add future tab screens in `src/app/(tabs)/` and register them in `(tabs)/_layout.tsx` and the shared tab-bar configuration. Home is currently a placeholder until the main event-discovery screen is built.
 
 ## Phone authentication
 

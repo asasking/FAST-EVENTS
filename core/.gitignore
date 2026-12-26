@@ -1,1 +1,2 @@
 # Keep Django schema migrations under version control.
+migration/
