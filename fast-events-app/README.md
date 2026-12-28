@@ -10,7 +10,15 @@ Use `useTheme` from `@/hooks/use-theme` to access the current `mode`, semantic `
 
 ## Welcome and navigation
 
-The first-launch welcome screen lives at `src/app/index.tsx`, outside the tab group. Continuing marks onboarding complete in SecureStore on native and browser storage on web, then opens `/signup`. A returning authenticated user goes to `/home`; a visitor who has not signed in goes to `/signup`. The authenticated tab group currently has Home, Tickets, Memories, and Profile routes. Its layout protects every tab and renders the shared floating glass tab bar; tab icons and labels are defined in `src/components/floating-tab-bar.tsx`. Profile, Tickets, and Memories use shared placeholder content until those features are implemented. Add future tab screens in `src/app/(tabs)/` and register them in `(tabs)/_layout.tsx` and the shared tab-bar configuration. Home is currently a placeholder until the main event-discovery screen is built.
+The first-launch welcome screen lives at `src/app/index.tsx`, outside the tab group. Continuing marks onboarding complete in SecureStore on native and browser storage on web, then opens `/signup`. A returning authenticated user goes to `/home`; a visitor who has not signed in goes to `/signup`. The authenticated tab group currently has Home, Tickets, Memories, and Profile routes. Its layout protects every tab and renders the shared floating glass tab bar; tab icons and labels are defined in `src/components/floating-tab-bar.tsx`. Profile, Tickets, and Memories use shared placeholder content until those features are implemented. Add future tab screens in `src/app/(tabs)/` and register them in `(tabs)/_layout.tsx` and the shared tab-bar configuration.
+
+The Home tab's reusable event search hero lives in `src/components/event-search-hero.tsx`. It keeps location, category, and date criteria locally and opens the corresponding filter sheet without clearing other criteria. Country selection highlights that country in the SVG world map; category focus changes the hero color. Search submission is presentation-only until the event-location and category APIs are available. The map uses the Natural Earth country topology distributed by `world-atlas`.
+
+The bundled `world-atlas` data is copyright 2013-2019 Michael Bostock and is used under this ISC license:
+
+> Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
+>
+> THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ## Phone authentication
 

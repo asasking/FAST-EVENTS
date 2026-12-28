@@ -1,39 +1,42 @@
 import { StyleSheet, Text, View } from "react-native";
 
 import { AuthenticatedTabScreen } from "@/components/authenticated-tab-screen";
+import { EventSearchHero } from "@/components/event-search-hero";
 import { useTheme } from "@/hooks/use-theme";
-import { useAuth } from "@/providers/auth-provider";
 
 export default function HomeTab() {
   const { colors } = useTheme();
-  const { session } = useAuth();
 
   return (
     <AuthenticatedTabScreen>
-      <View style={styles.placeholder}>
-        <Text style={[styles.welcome, { color: colors.text }]}>
-          Welcome, {session?.user.username}
-        </Text>
-        <Text style={[styles.description, { color: colors.textSecondary }]}>
-          Discover events happening around you.
-        </Text>
+      <View style={styles.content}>
+        <EventSearchHero />
+        <View style={styles.placeholder}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
+            Events to explore
+          </Text>
+          <Text style={[styles.description, { color: colors.textSecondary }]}>
+            Events matching your interests will appear here.
+          </Text>
+        </View>
       </View>
     </AuthenticatedTabScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  placeholder: {
-    alignItems: "center",
+  content: {
     flex: 1,
-    justifyContent: "center",
   },
-  welcome: {
-    fontSize: 24,
+  placeholder: {
+    marginTop: 28,
+  },
+  sectionTitle: {
+    fontSize: 20,
     fontWeight: "800",
   },
   description: {
-    fontSize: 16,
-    marginTop: 8,
+    fontSize: 14,
+    marginTop: 6,
   },
 });

@@ -37,7 +37,7 @@ ALLOWED_HOSTS = [
     host.strip()
     for host in os.environ.get(
         "DJANGO_ALLOWED_HOSTS",
-        "localhost,127.0.0.1,10.0.2.2,10.10.3.172"
+        "localhost,127.0.0.1,10.0.2.2,10.10.3.95"
         
     ).split(",")
     if host.strip()
