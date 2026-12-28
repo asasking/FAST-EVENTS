@@ -1,13 +1,15 @@
 from datetime import timedelta
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.test import TestCase
-from django.urls import reverse
+from django.test import SimpleTestCase, TestCase
+from django.urls import resolve, reverse
 from django.utils import timezone
-from rest_framework.test import APIClient
+from rest_framework.test import APIClient, APIRequestFactory, force_authenticate
 
+from core.views import LocationResolveView
 from sms.models import OTPChallenge, SMSDelivery
 from sms.sms_utils import SMSDeliveryError
 
@@ -323,3 +325,82 @@ class PhoneAuthFlowTests(TestCase):
             response["access-control-allow-origin"],
             "http://localhost:8098",
         )
+
+
+class LocationResolveViewTests(SimpleTestCase):
+    def setUp(self):
+        self.factory = APIRequestFactory()
+
+    def post_location(self, data, authenticated=True):
+        request = self.factory.post(
+            "/api/locations/resolve/",
+            data,
+            format="json",
+        )
+        if authenticated:
+            force_authenticate(
+                request,
+                user=SimpleNamespace(is_authenticated=True),
+            )
+        return LocationResolveView.as_view()(request)
+
+    def test_location_route_is_registered(self):
+        self.assertEqual(
+            resolve("/api/locations/resolve/").url_name,
+            "location-resolve",
+        )
+
+    def test_location_lookup_requires_authentication(self):
+        response = self.post_location(
+            {"latitude": -6.8, "longitude": 39.2},
+            authenticated=False,
+        )
+
+        self.assertEqual(response.status_code, 401)
+
+    def test_location_coordinates_are_range_checked(self):
+        response = self.post_location(
+            {"latitude": 91, "longitude": 39.2},
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("latitude", response.data)
+
+    @patch("core.views.resolve_location", return_value=None)
+    def test_location_lookup_reports_when_no_places_are_loaded(self, resolve_location):
+        response = self.post_location(
+            {"latitude": -6.8, "longitude": 39.2},
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertIn("No city or district", response.data["detail"])
+        resolve_location.assert_called_once()
+
+    @patch("core.views.resolve_location")
+    def test_valid_coordinates_return_the_resolved_location(self, resolve_location):
+        expected = {
+            "place_type": "district",
+            "display_name": "Kariakoo, Dar es Salaam",
+            "place": {"id": 1, "name": "Kariakoo"},
+            "city": {"id": 2, "name": "Dar es Salaam"},
+            "district": {"id": 1, "name": "Kariakoo"},
+            "region": {"id": 3, "name": "Dar es Salaam", "code": "02"},
+            "subregion": None,
+            "country": {"id": 4, "name": "Tanzania", "code": "TZ"},
+            "distance_km": 0.1,
+        }
+        resolve_location.return_value = expected
+
+        response = self.post_location(
+            {
+                "latitude": -6.812345678901234,
+                "longitude": 39.23456789012345,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, expected)
+        point = resolve_location.call_args.args[0]
+        self.assertAlmostEqual(point.x, 39.23456789012345)
+        self.assertAlmostEqual(point.y, -6.812345678901234)
+        self.assertEqual(point.srid, 4326)

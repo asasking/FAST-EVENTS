@@ -32,6 +32,21 @@ class OTPVerifySerializer(PhoneRequestSerializer):
     code = serializers.RegexField(r"^\d{6}$", max_length=6)
 
 
+class LocationResolveSerializer(serializers.Serializer):
+    latitude = serializers.DecimalField(
+        max_digits=20,
+        decimal_places=16,
+        min_value=-90,
+        max_value=90,
+    )
+    longitude = serializers.DecimalField(
+        max_digits=20,
+        decimal_places=16,
+        min_value=-180,
+        max_value=180,
+    )
+
+
 class AuthenticatedUserSerializer(serializers.ModelSerializer):
     phone_number = PhoneNumberField(read_only=True)
     country = CountryField(read_only=True)

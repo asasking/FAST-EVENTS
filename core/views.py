@@ -1,5 +1,6 @@
-from django.contrib.auth import get_user_model
 from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.contrib.gis.geos import Point
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from rest_framework import status
@@ -10,8 +11,10 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from core.location_services import resolve_location
 from core.serializers import (
     AuthenticatedUserSerializer,
+    LocationResolveSerializer,
     OTPVerifySerializer,
     PhoneRequestSerializer,
     SignupRequestSerializer,
@@ -247,6 +250,27 @@ class CurrentUserView(APIView):
 
     def get(self, request):
         return Response(AuthenticatedUserSerializer(request.user).data)
+
+
+class LocationResolveView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        serializer = LocationResolveSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        coordinates = serializer.validated_data
+        point = Point(
+            float(coordinates["longitude"]),
+            float(coordinates["latitude"]),
+            srid=4326,
+        )
+        location = resolve_location(point)
+        if location is None:
+            return Response(
+                {"detail": "No city or district location data is available."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        return Response(location)
 
 
 class LogoutView(APIView):

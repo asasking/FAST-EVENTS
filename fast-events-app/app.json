@@ -35,6 +35,12 @@
         }
       ],
       "expo-localization",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow FastEvents to use your location to show your nearby city."
+        }
+      ],
       "posthog-react-native/expo",
       "expo-secure-store"
     ],

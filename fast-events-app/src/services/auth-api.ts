@@ -25,6 +25,24 @@ export type OTPRequestResult = {
   resendAfterSeconds: number;
 };
 
+export type LocationPart = {
+  id: number;
+  name: string;
+  code?: string;
+};
+
+export type ResolvedLocation = {
+  placeType: "city" | "district";
+  displayName: string;
+  place: LocationPart;
+  city: LocationPart;
+  district: LocationPart | null;
+  region: LocationPart | null;
+  subregion: LocationPart | null;
+  country: LocationPart;
+  distanceKm: number;
+};
+
 export class AuthApiError extends Error {
   constructor(
     message: string,
@@ -219,6 +237,81 @@ function parseSession(value: unknown): AuthSession {
     refresh: value.refresh,
     user: parseUser(value.user),
   };
+}
+
+function parseLocationPart(
+  value: unknown,
+  fieldName: string,
+  optional = false,
+): LocationPart | null {
+  if (value === null && optional) {
+    return null;
+  }
+  if (
+    !isRecord(value) ||
+    typeof value.id !== "number" ||
+    typeof value.name !== "string" ||
+    (value.code !== undefined && typeof value.code !== "string")
+  ) {
+    throw new AuthApiError(
+      `The server returned an invalid ${fieldName} location.`,
+      502,
+    );
+  }
+
+  return {
+    id: value.id,
+    name: value.name,
+    ...(typeof value.code === "string" ? { code: value.code } : {}),
+  };
+}
+
+function parseResolvedLocation(value: unknown): ResolvedLocation {
+  if (
+    !isRecord(value) ||
+    (value.place_type !== "city" && value.place_type !== "district") ||
+    typeof value.display_name !== "string" ||
+    typeof value.distance_km !== "number"
+  ) {
+    throw new AuthApiError("The server returned an invalid location.", 502);
+  }
+
+  const place = parseLocationPart(value.place, "place");
+  const city = parseLocationPart(value.city, "city");
+  const district = parseLocationPart(value.district, "district", true);
+  const region = parseLocationPart(value.region, "region", true);
+  const subregion = parseLocationPart(value.subregion, "subregion", true);
+  const country = parseLocationPart(value.country, "country");
+
+  if (!place || !city || !country) {
+    throw new AuthApiError("The server returned an incomplete location.", 502);
+  }
+
+  return {
+    placeType: value.place_type,
+    displayName: value.display_name,
+    place,
+    city,
+    district,
+    region,
+    subregion,
+    country,
+    distanceKm: value.distance_km,
+  };
+}
+
+export async function resolveCurrentLocation(
+  latitude: number,
+  longitude: number,
+  accessToken: string,
+): Promise<ResolvedLocation> {
+  return parseResolvedLocation(
+    await requestJson("/locations/resolve/", {
+      method: "POST",
+      accessToken,
+      body: { latitude, longitude },
+    }),
+  );
 }
 
 export async function requestSignupCode(

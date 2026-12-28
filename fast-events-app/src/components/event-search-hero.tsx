@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import * as Location from "expo-location";
 import { useEffect, useRef, useState } from "react";
 import {
   Animated,
@@ -12,12 +13,83 @@ import { EventFilterSheet } from "@/components/event-filter-sheet";
 import { EventWorldMap } from "@/components/event-world-map";
 import { formatEventDate } from "@/components/event-date-picker";
 import { useTheme } from "@/hooks/use-theme";
+import {
+  AuthApiError,
+  resolveCurrentLocation,
+  type ResolvedLocation,
+} from "@/services/auth-api";
 import { fontSize, radius, spacing } from "@/theme";
 import type { EventFilterKey, EventSearchFilters } from "@/types/event-search";
 
 type EventSearchHeroProps = {
+  accessToken: string | null;
   onApplyFilters?: (filters: EventSearchFilters) => void;
 };
+
+type CurrentLocationState =
+  | { status: "loading" }
+  | { status: "denied" }
+  | { status: "error"; message: string }
+  | { status: "located"; location: ResolvedLocation };
+
+function LocationLoadingDots() {
+  const dots = useRef([
+    new Animated.Value(0),
+    new Animated.Value(0),
+    new Animated.Value(0),
+  ]).current;
+
+  useEffect(() => {
+    const loops = dots.map((dot, index) =>
+      Animated.loop(
+        Animated.sequence([
+          Animated.delay(index * 130),
+          Animated.timing(dot, {
+            toValue: 1,
+            duration: 250,
+            useNativeDriver: true,
+          }),
+          Animated.timing(dot, {
+            toValue: 0,
+            duration: 250,
+            useNativeDriver: true,
+          }),
+          Animated.delay((2 - index) * 130),
+        ]),
+      ),
+    );
+    loops.forEach((loop) => loop.start());
+
+    return () => loops.forEach((loop) => loop.stop());
+  }, [dots]);
+
+  return (
+    <View accessible={false} style={styles.locationDots}>
+      {dots.map((dot, index) => (
+        <Animated.View
+          key={index}
+          style={[
+            styles.locationDot,
+            {
+              opacity: dot.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0.55, 1],
+              }),
+              transform: [
+                {
+                  translateY: dot.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0, -3],
+                  }),
+                },
+              ],
+            },
+          ]}
+        />
+      ))}
+    </View>
+  );
+}
 
 const categoryColors = [
   {
@@ -123,7 +195,10 @@ function FilterBadge({
   );
 }
 
-export function EventSearchHero({ onApplyFilters }: EventSearchHeroProps) {
+export function EventSearchHero({
+  accessToken,
+  onApplyFilters,
+}: EventSearchHeroProps) {
   const { colors, isDark } = useTheme();
   const [filters, setFilters] = useState<EventSearchFilters>({
     country: null,
@@ -135,6 +210,9 @@ export function EventSearchHero({ onApplyFilters }: EventSearchHeroProps) {
     useState<EventFilterKey>("location");
   const [isFilterSheetVisible, setFilterSheetVisible] = useState(false);
   const [searchNotice, setSearchNotice] = useState(false);
+  const [locationRetry, setLocationRetry] = useState(0);
+  const [currentLocation, setCurrentLocation] =
+    useState<CurrentLocationState>({ status: "loading" });
   const heroBackground = getHeroBackground(filters, isDark, colors.primary);
   const backgroundTransition = useRef(new Animated.Value(1)).current;
   const previousBackground = useRef(heroBackground);
@@ -142,6 +220,65 @@ export function EventSearchHero({ onApplyFilters }: EventSearchHeroProps) {
     from: heroBackground,
     to: heroBackground,
   });
+
+  useEffect(() => {
+    let isCurrent = true;
+
+    const identifyLocation = async () => {
+      if (!accessToken) {
+        setCurrentLocation({
+          status: "error",
+          message: "Sign in to identify your location.",
+        });
+        return;
+      }
+
+      setCurrentLocation({ status: "loading" });
+      try {
+        const permission =
+          await Location.requestForegroundPermissionsAsync();
+        if (!isCurrent) {
+          return;
+        }
+        if (permission.status !== "granted") {
+          setCurrentLocation({ status: "denied" });
+          return;
+        }
+
+        const position = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+        });
+        const resolvedLocation = await resolveCurrentLocation(
+          position.coords.latitude,
+          position.coords.longitude,
+          accessToken,
+        );
+        if (isCurrent) {
+          setCurrentLocation({
+            status: "located",
+            location: resolvedLocation,
+          });
+        }
+      } catch (error) {
+        if (isCurrent) {
+          setCurrentLocation({
+            status: "error",
+            message:
+              error instanceof AuthApiError && error.status === 404
+                ? "No nearby city data is available. Tap to retry."
+                : error instanceof Error
+                  ? `${error.message} Tap to retry.`
+                  : "Location lookup failed. Tap to retry.",
+          });
+        }
+      }
+    };
+
+    void identifyLocation();
+    return () => {
+      isCurrent = false;
+    };
+  }, [accessToken, locationRetry]);
 
   useEffect(() => {
     if (previousBackground.current === heroBackground) {
@@ -208,6 +345,47 @@ export function EventSearchHero({ onApplyFilters }: EventSearchHeroProps) {
             <Text style={styles.heroSubtitle}>
               Discover something worth going out for.
             </Text>
+            <View style={styles.currentLocation}>
+              <Ionicons
+                color="rgba(255,255,255,0.86)"
+                name="location-outline"
+                size={13}
+              />
+              {currentLocation.status === "loading" ? (
+                <>
+                  <Text style={styles.currentLocationText}>Finding location</Text>
+                  <LocationLoadingDots />
+                </>
+              ) : currentLocation.status === "located" ? (
+                <Text
+                  accessibilityLiveRegion="polite"
+                  numberOfLines={1}
+                  style={styles.currentLocationText}
+                >
+                  Current: {currentLocation.location.displayName}
+                </Text>
+              ) : (
+                <Pressable
+                  accessibilityLabel={
+                    currentLocation.status === "denied"
+                      ? "Location permission denied. Tap to try again."
+                      : currentLocation.message
+                  }
+                  accessibilityRole="button"
+                  onPress={() => setLocationRetry((retry) => retry + 1)}
+                >
+                  <Text
+                    accessibilityLiveRegion="polite"
+                    numberOfLines={1}
+                    style={styles.currentLocationText}
+                  >
+                    {currentLocation.status === "denied"
+                      ? "Location permission denied"
+                      : currentLocation.message}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
           </View>
 
           <View style={styles.badges}>
@@ -319,6 +497,31 @@ const styles = StyleSheet.create({
     color: "rgba(255,255,255,0.86)",
     fontSize: fontSize.xs,
     marginTop: 3,
+  },
+  currentLocation: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 4,
+    marginTop: 4,
+    minHeight: 14,
+  },
+  currentLocationText: {
+    color: "rgba(255,255,255,0.86)",
+    flexShrink: 1,
+    fontSize: 10,
+    fontWeight: "600",
+  },
+  locationDots: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 3,
+    marginLeft: 1,
+  },
+  locationDot: {
+    backgroundColor: "rgba(255,255,255,0.92)",
+    borderRadius: 3,
+    height: 4,
+    width: 4,
   },
   badges: {
     flexDirection: "row",
